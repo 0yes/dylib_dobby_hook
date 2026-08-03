@@ -1,0 +1,16 @@
+{
+    "configurations": [
+        {
+            "name": "(lldb) Debug",
+            "type": "lldb",
+            "request": "launch",
+            "program": "/Applications/DevUtils.app/Contents/MacOS/DevUtils",
+            "args": [],
+            "cwd": "${fileDirname}",
+            "env": {
+                "DYLD_INSERT_LIBRARIES": "${workspaceFolder}/release/mac/libdylib_dobby_hook.dylib"
+            },
+            "preLaunchTask": "CMake: install"
+        }
+    ]
+}

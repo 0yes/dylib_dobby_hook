@@ -1,200 +1,142 @@
-## 前记
-xcode 开发 dylib , 基于跨平台的 dobby HOOK 框架来构建跨平台的通杀补丁.  
-你妈再也不用担心你只能跑 Rosetta 了..  
+## About
+[![Telegram](https://img.shields.io/badge/Join%20our%20Telegram-blue?logo=telegram)](https://t.me/dylib_dobby_hook_chat)
 
-开发环境: 
-- xcode
-- dobby
-- insert_dylib
-- hopper | ida
-
-## 项目搭建
-
-1. xcode 新建一个 MacOS > Library 项目
-
-稍微做一些配置:
--- 关掉代码优化: Optimization Level -> None 
-这个东西开了的话 hook 或者 写内联汇编会出问题
-
--- 跨平台构建打开: Build Active Architecture Only > No 
-这个东西开了的话, m系列代码 编译出来的 x86/arm 都可以用,跨平台必备
-
-2. 项目中引入 dobby 动态库 < libdobby.dylib >, 并且 引入 dobby.h 头文件
-
-3. 编写 hook 代码
+[English](https://github.com/marlkiller/dylib_dobby_hook/blob/master/README.md) | [中文](https://github.com/marlkiller/dylib_dobby_hook/blob/master/README.zh-CN.md) |[Others..TODO]()
 
 
-## hook 代码
-先根据 系统架构宏 写个判断  
-```
-#if defined(__arm64__) || defined(__aarch64__)
-// 此处写 arm hook 代码
+This project is a macOS/IOS dylib project, aiming to enhance software through the use of the Hook framework.
 
-#elif defined(__x86_64__)
-// 此处写 x86_64 hook 代码
+Development Environment:
 
-#endif
+- macOS (SIP disabled & allow any source)
+- Xcode 15.2 | CLion
+- Hopper | IDA
 
-+ (void) load {    
-    NSString *appName = [[NSBundle mainBundle] bundleIdentifier];
-    const char *myAppBundleName = [appName UTF8String];
-    
-    NSAlert *alert = [[NSAlert alloc] init];
-    [alert setMessageText:@"确认执行破解操作吗？"];
-    [alert addButtonWithTitle:@"确认"];
-    [alert addButtonWithTitle:@"取消"];
-    NSInteger response = [alert runModal];
-    
-    if (response == NSAlertFirstButtonReturn) {
-        // 用户选择了确认按钮
-        // AirBuddy();
-    } else {
-        // 用户选择了取消按钮
-        return;
-    }
-}
-```
+Directory Structure:
 
+1. dylib_dobby_hook: Source code
+2. libs: Libraries that the project depends on
+   - [tinyhook](https://github.com/Antibioticss/tinyhook)
+3. release: Built product libraries
+4. script:
+   - auto_hack.sh: One-click script `sudo bash auto_hack.sh`
+5. tools:
+   - insert_dylib: Open-source static injection tool
+   - dynamic_inject: Dynamic injection tool [SIP OFF]
+   - [process_inject](https://github.com/marlkiller/process_inject): Process injection tool [SIP OFF]
 
-关键 hook 函数,见帖子 :
-https://www.52pojie.cn/thread-1739112-1-1.html  
+## Feat
 
-该帖子里已知,x86_64 下函数 0x100050480 中 r13+99h 来判断是否已注册  
-帖子中的 hook 框架 rd_router 只能在 x86下 使用, 我们替换成 dobby 写法  
-macos 逆向 ,我接触的不多, 原帖计算函数地址用到了 _dyld_get_image_vmaddr_slide 方法,   
-我配置 xcode dylib 直接启动 run with app 的话, 需要把_dyld_get_image_vmaddr_slide 删掉, 不知道为啥,..
+1. Cross-platform [intel/apple] HOOK
+2. Integrated development and debugging environment with Xcode|CLion|VSCode
+3. Signature code search
 
+Check the full list of supported apps [here](./supported-apps.md).
 
-```
-#elif defined(__x86_64__)
+## Usage
 
-int _0x100050480New() {
-    NSLog(@"==== _0x100050480New called");
-    __asm
-    {  
-        mov byte ptr[r13+99h], 0
-    }
-    NSLog(@"==== _0x100050480New call end");
-    return _0x100050480Ori();
-}
-
-void AirBuddy() {
-    NSLog(@"The current app running environment is __x86_64__");
-    intptr_t _0x100050480 =  _dyld_get_image_vmaddr_slide() + 0x100050480;
-    DobbyHook(_0x100050480, _0x100050480New, (void *)&_0x100050480Ori);
-    NSLog(@"_0x100050480 >> %p",_0x100050480);
-}
-#endif
-```
-
-用同样的方法, 我们用 hopper 或者 ida 找到 arm 下的目标函数。
-
-![1](pic/1.png)
-
-可以看到 , 函数地址为: 0x1000553b8  
-并且由 x20+99h 来判断是否已注册, hook 代码如下:  
-wzr 是一个特殊的寄存器，表示零寄存器，它的值始终为0。  
-通过将 wzr 寄存器的值存储到[x20, #0x99]内存地址处
-
-
-
-```
-#if defined(__arm64__) || defined(__aarch64__)
-
-int _0x1000553b8New() {
-    // r20 + 0x99 != 0x1
-    NSLog(@"==== _0x1000553b8New called");
-    __asm__ __volatile__(
-       "strb wzr, [x20, #0x99]"
-     );
-    NSLog(@"==== _0x1000553b8New call end");
-    return _0x1000553b8Ori();
-}
-
-void AirBuddy() {
-    NSLog(@"The current app running environment is __arm64__");
-    intptr_t _0x1000553b8 = _dyld_get_image_vmaddr_slide() + 0x1000553b8;
-    DobbyHook(_0x1000553b8, _0x1000553b8New, (void *)&_0x1000553b8Ori);
-    NSLog(@"_0x1000553b8 >> %p",_0x1000553b8);
-    
-}
-#elif defined(__x86_64__)
-```
-
-## build 注入
-
-编译后, 会得到一个我们的 dylib 补丁  
-然后编写 shell 脚本,来注入  
+[download latest release](https://github.com/marlkiller/dylib_dobby_hook_private/releases/download/latest/dylib_dobby_hook.tar.gz)
 
 ```shell
-current_path=$PWD
-echo "当前路径：$current_path"
+tar -xzvf dylib_dobby_hook.tar.gz
+cd script 
+sudo bash auto_hack.sh
+```
 
-app_name="AirBuddy"
+> **Tip:** For a more convenient experience, you can use our GUI Quick Injection App.  
+> [Download AutoHackGUI](https://github.com/marlkiller/AutoHackGUI-Releases/releases/)
 
-dylib_name="dylib_dobby_hook"
-prefix="lib"
+## Develop
 
-insert_dylib="${current_path}/../tools/insert_dylib"
+### 0x0
 
-# 我们的 release 补丁路径
-BUILT_PRODUCTS_DIR="${current_path}/../Release"
+The basic code has been completed. To be compatible with more app patches, the adapter pattern is used for extension.
 
-app_bundle_path="/Applications/${app_name}.app/Contents/MacOS/"
+### 0x1 Define Implementation Class (taking current XXX as an example)
 
-cp -f "${insert_dylib}" "${app_bundle_path}/"   
+```objective-c
 
-app_bundle_framework="/Applications/${app_name}.app/Contents/Frameworks"
-app_executable_path="${app_bundle_path}/${app_name}"
-app_executable_backup_path="${app_executable_path}_Backup"
-
-# 第一次注入的之后备份源文件
-if [ ! -f "$app_executable_backup_path" ]; 
-then
-    cp "$app_executable_path" "$app_executable_backup_path"
-fi
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+#import "HackProtocolDefault.h"
 
 
-# 把补丁 与 补丁依赖的 dobby hook 框架都复制到目标程序下
-cp -R "${BUILT_PRODUCTS_DIR}/${prefix}${dylib_name}.dylib" ${app_bundle_framework}
-cp -R "${BUILT_PRODUCTS_DIR}/libdobby.dylib" ${app_bundle_framework}
+@interface XXXHack : HackProtocolDefault
 
-# 用 insert_dylib 来向目标程序注入
-"${app_bundle_path}/insert_dylib" --weak --all-yes "@rpath/${prefix}${dylib_name}.dylib" "$app_executable_backup_path" "$app_executable_path"
+@end
+
+@implementation XXXHack
+
++ (NSString *)getAppName {
+return @"com.dev.xxx";
+}
+
++ (NSString *)getSupportAppVersion {
+return @"1.0";
+}
+
+
+- (BOOL)hack {
+
+#if defined(__arm64__) || defined(__aarch64__)
+// do arm something..
+#elif defined(__x86_64__)
+// do x86 something..
+#endif
+
+return YES;
+}
+@end
 
 ```
 
+### 0x2 Build & Inject
 
-效果如下:
-### x86_64
-![2](pic/2.png)
+#### Build
+We provide a unified build script that supports both **cmake** and **xcode** build systems, with configurable build type, Hikari support, and target OS.
 
-### arm  
-arm hook 的汇编代码怎么感觉看着有点奇怪 ??  
+```shell
+# ./build.sh -s xcode -t Debug -h OFF -o mac
+usage() {
+  echo "Usage: $0 [-s cmake|xcode] [-t Debug|Release] [-h ON|OFF] [-o mac|ios]"
+  echo "  -s  Build system: cmake (default) or xcode"
+  echo "  -t  Build type: Debug or Release (default: Release)"
+  echo "  -h  Enable Hikari: ON or OFF (default: OFF)"
+  echo "  -o  Target OS: mac (default) or ios"
+  exit 1
+}
+```
 
-![3](pic/3.png)
-
-
-
-
-
-## Ref
-1. [MacOS逆向] AirBuddy2 2.6.3 的dylib注入方案 (2) https://www.52pojie.cn/thread-1739112-1-1.html
-2. [C&C++ 原创] C++ 跨平台 内联汇编集成 (MacOS,Linux,Windows) https://www.52pojie.cn/thread-1653689-1-1.html
-3. jmpews/Dobby https://github.com/jmpews/Dobby
-
-
-
-## Release
-
-项目已经打包 github,可以直接用 xcode 打开 :
-https://github.com/marlkiller/dylib_dobby_hook  
-
-目录:
-1. libs:  项目依赖的开源 dobby 库
-2. release:  build 后的成品
-3. script:  里面有个 hack.sh, 可以直接sudo sh 执行一键注入脚本
-4. tools: insert_dylib 开源注入工具
+After compilation, you will obtain the patched dylib output under your specified build path.
 
 
+#### Inject
 
+Injection is separated into **macOS** and **iOS**.
+
+```shell
+# macOS
+## Static Injection
+cp -f source_bin source_bin_backup 
+"${insert_dylib}" --weak --all-yes "${YOUR_BUILD_PATH}/libdylib_dobby_hook.dylib" "source_bin_backup" "source_bin"
+
+## Dynamic Injection [SIP OFF]
+./dynamic_inject "xxx.app" "${YOUR_BUILD_PATH}/libdylib_dobby_hook.dylib"
+
+## Process Injection [SIP OFF]
+./process_inject "$pid" "${YOUR_BUILD_PATH}/libdylib_dobby_hook.dylib"
+```
+
+```shell
+# IOS
+TODO
+```
+
+## Powered by
+
+[![JetBrains logo.](https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg)](https://jb.gg/OpenSource)
+
+## WARN
+
+For research and learning purposes only. Please do not use for illegal purposes.   
+Note: If reprinted, please indicate the source (link to this post) and author information.
