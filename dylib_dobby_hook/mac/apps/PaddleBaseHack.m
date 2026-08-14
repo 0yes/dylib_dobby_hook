@@ -25,6 +25,8 @@
 
 @implementation PaddleBaseHack
 
++ (NSInteger)sortOrder { return 250; }
+
 //static IMP initWithProductIDIMP;
 static IMP dataTaskWithRequestIMP;
 static IMP _dataTaskWithRequestIMP;
