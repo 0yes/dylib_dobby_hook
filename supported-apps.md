@@ -8,7 +8,7 @@
 ## MacOS
 | App                 | version | x86 | arm | Download                                                    | SIP | Author      |
 |---------------------|---------| --- | --- |-------------------------------------------------------------| --- | ----------- |
-| TablePlus           | 6.*     | ✔   | ✔   | <https://tableplus.com/>                                    |     |             |
+| TablePlus           | 27.*    | ✔   | ✔   | <https://tableplus.com/>                                    |     |             |
 | DevUtils            | 1.*     | ✔   | ✔   | <https://devutils.com/>                                     |     |             |
 | AirBuddy            | 2.*     | ✔   | ✔   | <https://v2.airbuddy.app/download>                          |     |             |
 | Navicat Premium     | 17.*    | ✔   | ✔   | App Store                                                   |     |             |
