@@ -16,7 +16,11 @@ enable_language(CXX)
 enable_language(OBJC)
 enable_language(OBJCXX)
 # Swift: CMake 4.4 原生支持, 需 Ninja/Xcode 生成器 (Unix Makefiles 不支持)
-enable_language(Swift)
+# 仅在存在 Swift 源码时启用, 避免无 Xcode (仅 Command Line Tools) 环境下多架构报错
+file(GLOB AppsSwift ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/swift/*.swift)
+if(AppsSwift)
+    enable_language(Swift)
+endif()
 
 
 if(TARGET_OS STREQUAL "mac")
@@ -84,7 +88,6 @@ file(GLOB UtilsHeader ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/utils/*.
 
 file(GLOB Apps ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/apps/*.m)
 file(GLOB AppsHeader ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/apps/*.h)
-file(GLOB AppsSwift ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/swift/*.swift)
 file(GLOB Helpers ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/helpers/*.m)
 file(GLOB HelpersHeader ${CMAKE_SOURCE_DIR}/dylib_dobby_hook/${TARGET_OS}/helpers/*.h)
 
